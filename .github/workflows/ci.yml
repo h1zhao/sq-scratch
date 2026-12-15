@@ -1,0 +1,58 @@
+name: CI
+run-name: CI ${{ inputs.sq_queue }} ${{ inputs.sq_head_uris }}
+
+# Started by the merge queue, once per batch it tests.
+on:
+  workflow_dispatch:
+    inputs:
+      sq_base_uris:
+        description: JSON array of in-flight changes assumed to land first
+        required: false
+        type: string
+        default: "[]"
+      sq_head_uris:
+        description: JSON array of the changes under test
+        required: false
+        type: string
+        default: "[]"
+      sq_queue:
+        description: Queue name
+        required: false
+        type: string
+      sq_metadata:
+        description: Build metadata, as JSON
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Apply the changes under test
+        env:
+          SQ_BASE_URIS: ${{ inputs.sq_base_uris }}
+          SQ_HEAD_URIS: ${{ inputs.sq_head_uris }}
+        run: bash scripts/apply_changes.sh
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install pytest
+
+      - name: Test
+        run: pytest -q
+
+      # Stands in for a longer test suite, so queue timings are closer to a
+      # real project's.
+      - name: Slow tests
+        run: sleep 90
